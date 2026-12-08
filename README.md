@@ -1,8 +1,8 @@
 # CareDispatch
 
-CareDispatch compares Greedy and Batch for assigning pending home visits to available clinicians. The React dashboard shows both spatial views, assignment decisions, and metrics for the same synthetic scenario. The experiment archive includes the ML-guided strategy's recorded benchmark and workload sensitivity results.
+CareDispatch compares Greedy and Batch for scheduling full-shift home healthcare routes under normal staffing and after a clinician calls out. The React dashboard shows both sets of metrics, the sequence of visits on each clinician's route, and the appointments that changed. The experiment archive preserves the original single-visit comparison and recorded ML results.
 
-Each clinician can take one visit per dispatch run. Locations use a synthetic coordinate grid, and estimated travel time assumes straight-line travel at 30 km/h. Each strategy requires the clinician to have the visit's skills, have time to reach it, and finish within both time windows.
+Locations use a synthetic coordinate grid, and estimated travel time assumes straight-line travel at 30 km/h rounded up to whole minutes. Both planners check clinician skills, time to reach each visit, and completion within the visit and shift windows.
 
 ## Run locally
 
@@ -19,7 +19,23 @@ python -m uvicorn allocation.api:app --host 127.0.0.1 --port 8000
 
 Open [the local dashboard](http://127.0.0.1:8000/). FastAPI serves the React build and the JSON API at the same address. Once dependencies are installed, the application runs offline with no API keys or map tiles. For frontend development, start the backend on port 8000 and run `npm --prefix frontend run dev` in a separate terminal.
 
-Choose a scenario to run a fresh comparison. Select a clinician or visit on either map to inspect both decisions. The **Two-visit walkthrough** demonstrates how assigning the only wound-care clinician to the nearer routine visit can leave the wound-care request unfilled. The default specialist scenario illustrates the same kind of competition on a larger queue. These examples are separate from the benchmark totals.
+Choose a shift scenario to run the paired comparison. Switch between **Normal staffing** and **After callout** to inspect the route maps, select a visit to see its timing or unassigned reason, and expand any clinician's schedule. The **Experiment archive** links to the original single-visit dashboard and its two-visit walkthrough.
+
+## Full-shift comparison
+
+Both staffing runs use the same 11:00 checkpoint and completed morning visits. A remaining clinician starts from their last completed visit or their original location if they have no completed visits. Confirmed visits keep their original clinician and start time whenever that clinician is available. In the callout run, the absent clinician's future confirmed visits return to the queue. Protected break intervals block both travel and visits. Routes end at the final home visit. The demo models a single event at the checkpoint with all remaining requests already known.
+
+- **Greedy insertion** processes visits by priority, whether a confirmation was released by the callout, and earliest deadline. It tries every feasible insertion, preferring the usual clinician and then the smallest extra travel time.
+- **Batch** uses local OR-Tools CP-SAT to choose clinician assignments and stop order jointly. It maximizes high-priority coverage, total coverage, recovery of released confirmations, and continuity of care in that order, then minimizes travel. It reports whether optimality was proven within its 1.5-second search budget and can use the feasible Greedy plan if search runs out of time.
+
+| Scenario | Strategy | Visits covered, normal → callout | High-priority coverage, normal → callout | Travel, normal → callout | Appointments moved after callout |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Specialist callout | Greedy | 16 → 14 | 4 → 3 | 56 → 57 min | 1 |
+| Specialist callout | Batch | 16 → 15 | 4 → 3 | 56 → 84 min | 4 |
+| Callout with a float clinician | Greedy | 16 → 16 | 4 → 4 | 48 → 65 min | 3 |
+| Callout with a float clinician | Batch | 16 → 16 | 4 → 4 | 48 → 61 min | 3 |
+
+In the specialist callout, Batch recovers one more visit than Greedy at the cost of 27 more estimated travel minutes and three more appointments moved. With the cross-trained float clinician, both plans maintain full coverage. Batch then saves four minutes of travel. These are two illustrative synthetic shifts. A moved appointment is one served in both staffing runs whose clinician or start time changed. Coverage and travel include the shared morning history.
 
 ## Verify and reproduce
 
@@ -29,9 +45,11 @@ python -m allocation.benchmark
 python -m allocation.audit
 ```
 
-The API routes are `GET /api/scenarios`, `GET /api/scenarios/{scenario_id}/comparison`, and `GET /api/archive/ml`. Tests cover eligibility, optimality on small cases, and the comparison and archive API contracts.
+The dashboard uses `GET /api/shifts` and `GET /api/shifts/{shift_id}/comparison` for the paired results. The original scenario and archive endpoints remain available. Tests cover eligibility, optimality on small cases, confirmed visits, protected breaks, and the comparison and archive API contracts. The benchmark and audit commands reproduce the archived single-visit experiments.
 
-## Allocation strategies
+## Original single-visit allocation strategies
+
+The original experiment assigns each clinician at most one visit per dispatch run.
 
 - **Greedy** processes high-priority visits first and breaks priority ties by earliest deadline. For each visit it commits the eligible clinician with the shortest estimated travel time.
 - **Batch** solves a one-to-one assignment with SciPy and allows visits to remain unassigned. Its objective is to maximize high-priority coverage, then overall coverage, then minimize total travel minutes.

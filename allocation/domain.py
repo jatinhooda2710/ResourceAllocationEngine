@@ -76,17 +76,18 @@ class Candidate:
     slack_minutes: int
 
 
+def travel_estimate(origin: Location, destination: Location) -> float:
+    """Estimated minutes at 30 km/h on the synthetic coordinate grid."""
+    return 2 * hypot(origin.x_km - destination.x_km, origin.y_km - destination.y_km)
+
+
 def schedule(scenario: Scenario, clinician: Clinician, visit: Visit) -> Candidate | None:
     if not visit.skills <= clinician.skills:
         return None
 
     depart = max(scenario.dispatch_at, clinician.availability.start)
     finish_by = min(visit.window.end, clinician.availability.end)
-    distance = hypot(
-        clinician.location.x_km - visit.location.x_km,
-        clinician.location.y_km - visit.location.y_km,
-    )
-    travel = distance * 2  # A constant 30 km/h on the synthetic coordinate grid.
+    travel = travel_estimate(clinician.location, visit.location)
     if travel > finish_by - depart - visit.duration:
         return None
 

@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from .domain import Scenario
 from .engine import AllocationResult, Strategy, allocate
 from .scenarios import generate_scenario, scarce_skill_demo
+from .shift import PlanChanges, ShiftPlan, ShiftScenario, compare_plans, plan_shift
+from .shift_scenarios import sample_shifts
 
 
 @dataclass(frozen=True)
@@ -23,6 +25,20 @@ class ComparisonResponse:
     summary: ScenarioSummary
     scenario: Scenario
     results: tuple[AllocationResult, AllocationResult]
+
+
+@dataclass(frozen=True)
+class ShiftComparison:
+    strategy: str
+    normal: ShiftPlan
+    callout: ShiftPlan
+    changes: PlanChanges
+
+
+@dataclass(frozen=True)
+class ShiftResponse:
+    scenario: ShiftScenario
+    results: tuple[ShiftComparison, ShiftComparison]
 
 
 SCENARIOS = {
@@ -47,6 +63,7 @@ SCENARIOS = {
         scarce_skill_demo(),
     ),
 }
+SHIFTS = {shift.id: shift for shift in sample_shifts()}
 
 APP_DIR = Path(__file__).resolve().parent
 WEB_BUILD = APP_DIR.parent / "frontend" / "dist"
@@ -75,6 +92,25 @@ def compare_scenario(scenario_id: str) -> ComparisonResponse:
 @app.get("/api/archive/ml")
 def get_ml_archive() -> dict:
     return ARCHIVED_RESULT
+
+
+@app.get("/api/shifts")
+def list_shifts() -> list[ScenarioSummary]:
+    return [ScenarioSummary(shift.id, shift.title, shift.description) for shift in SHIFTS.values()]
+
+
+def run_shift_comparison(shift: ShiftScenario, strategy: str) -> ShiftComparison:
+    normal = plan_shift(shift, strategy)
+    callout = plan_shift(shift, strategy, shift.callout_clinician)
+    return ShiftComparison(strategy, normal, callout, compare_plans(normal, callout, shift.callout_clinician))
+
+
+@app.get("/api/shifts/{shift_id}/comparison")
+def compare_shift(shift_id: str) -> ShiftResponse:
+    if shift_id not in SHIFTS:
+        raise HTTPException(404, "Unknown shift scenario.")
+    shift = SHIFTS[shift_id]
+    return ShiftResponse(shift, (run_shift_comparison(shift, "greedy"), run_shift_comparison(shift, "batch")))
 
 
 app.mount("/assets", StaticFiles(directory=WEB_BUILD / "assets", check_dir=False), name="assets")

@@ -37,7 +37,7 @@ export function ArchiveView() {
             </dl>
           </section>
           <section className="archive-section" aria-labelledby="benchmark-title">
-            <div className="section-heading"><div><h2 id="benchmark-title">Benchmark comparison</h2><p>{data.winsAgainstGreedy} wins, {data.tiesAgainstGreedy} ties, and {data.lossesAgainstGreedy} losses for ML against Greedy.</p></div></div>
+            <div className="section-heading"><div><h2 id="benchmark-title">Single-visit benchmark</h2><p>{data.winsAgainstGreedy} wins, {data.tiesAgainstGreedy} ties, and {data.lossesAgainstGreedy} losses for ML against Greedy.</p></div><a className="secondary-button" href="#comparison">Open single-visit comparison</a></div>
             <div className="data-table" tabIndex={0} role="region" aria-label="Archived benchmark comparison">
               <table>
                 <thead><tr><th scope="col">Strategy</th><th scope="col">Visits covered</th><th scope="col">High priority</th><th scope="col">Est. travel (min)</th><th scope="col">Median runtime (ms)</th></tr></thead>

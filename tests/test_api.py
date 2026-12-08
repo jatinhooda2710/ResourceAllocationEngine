@@ -48,3 +48,16 @@ class DispatchApiTests(unittest.IsolatedAsyncioTestCase):
         ml = next(row for row in archive["results"] if row["strategy"] == "ML-guided")
         self.assertEqual((ml["covered"], ml["highPriorityCovered"], ml["travelMinutes"]), (1025, 420, 8733))
         self.assertEqual(sum(row["cases"] for row in archive["audit"]), 600)
+
+    async def test_shift_endpoint_keeps_normal_and_callout_metrics_for_both_strategies(self) -> None:
+        available = (await self.client.get("/api/shifts")).json()
+        self.assertEqual(len(available), 2)
+        response = await self.client.get(f"/api/shifts/{available[0]['id']}/comparison")
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(result["scenario"]["callout_clinician"], "mina")
+        self.assertEqual([row["strategy"] for row in result["results"]], ["greedy", "batch"])
+        for row in result["results"]:
+            self.assertEqual(row["normal"]["metrics"]["covered"], 16)
+            self.assertIn("cedar", row["changes"]["recovered"])
+        self.assertEqual([row["callout"]["metrics"]["covered"] for row in result["results"]], [14, 15])

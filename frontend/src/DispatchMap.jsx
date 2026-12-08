@@ -38,7 +38,7 @@ function plot(nodes, width, height) {
   return { x, y, scale, minX, minY, maxX, maxY, positions };
 }
 
-function drawMap(canvas, width, height, geometry, assignments, selection, color) {
+function drawMap(canvas, width, height, geometry, links, selection, color) {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
@@ -75,12 +75,12 @@ function drawMap(canvas, width, height, geometry, assignments, selection, color)
     ctx.stroke();
   }
 
-  ctx.strokeStyle = color;
   ctx.lineCap = 'round';
-  for (const { candidate } of assignments) {
-    const from = positions.get(`clinician:${candidate.clinician_id}`);
-    const to = positions.get(`visit:${candidate.visit_id}`);
-    const active = selection === `visit:${candidate.visit_id}` || selection === `clinician:${candidate.clinician_id}`;
+  for (const link of links) {
+    const from = positions.get(link.from);
+    const to = positions.get(link.to);
+    const active = selection === link.to || selection === link.from || selection === link.clinician;
+    ctx.strokeStyle = link.color ?? color;
     ctx.globalAlpha = active ? 1 : selection ? 0.24 : 0.62;
     ctx.lineWidth = active ? 3 : 1.5;
     ctx.beginPath();
@@ -90,7 +90,7 @@ function drawMap(canvas, width, height, geometry, assignments, selection, color)
   }
 }
 
-export function DispatchMap({ scenario, result, selection, onSelect, color, label }) {
+export function DispatchMap({ scenario, result, links, selection, onSelect, color, label }) {
   const frame = useRef(null);
   const canvas = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -103,6 +103,9 @@ export function DispatchMap({ scenario, result, selection, onSelect, color, labe
     [nodes, size],
   );
   const assigned = new Set(result.assignments.map(({ candidate }) => candidate.visit_id));
+  const segments = useMemo(() => links ?? result.assignments.map(({ candidate }) => ({
+    from: `clinician:${candidate.clinician_id}`, to: `visit:${candidate.visit_id}`,
+  })), [links, result]);
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -114,8 +117,8 @@ export function DispatchMap({ scenario, result, selection, onSelect, color, labe
   }, []);
 
   useEffect(() => {
-    if (geometry) drawMap(canvas.current, size.width, size.height, geometry, result.assignments, selection, color);
-  }, [geometry, size, result, selection, color]);
+    if (geometry) drawMap(canvas.current, size.width, size.height, geometry, segments, selection, color);
+  }, [geometry, size, segments, selection, color]);
 
   return (
     <div className="map" ref={frame} role="group" aria-label={`${label} dispatch map`}>
@@ -126,15 +129,15 @@ export function DispatchMap({ scenario, result, selection, onSelect, color, labe
         const position = geometry.positions.get(key);
         const clinician = node.kind === 'clinician';
         const covered = assigned.has(node.id);
-        const name = readableId(node.id);
+        const name = node.name ?? readableId(node.id);
         const description = clinician
-          ? name
+          ? `${name}${node.inactive ? ', called out' : ''}`
           : `${name}, ${node.priority ? 'high priority, ' : ''}${covered ? 'assigned' : 'unassigned'}`;
         return (
           <button
             key={key}
             type="button"
-            className={`map-marker ${clinician ? 'marker-clinician' : covered ? 'marker-assigned' : 'marker-unassigned'} ${node.priority ? 'marker-high' : ''}`}
+            className={`map-marker ${clinician ? 'marker-clinician' : covered ? 'marker-assigned' : 'marker-unassigned'} ${node.priority ? 'marker-high' : ''} ${node.inactive ? 'marker-inactive' : ''}`}
             style={{ left: position.x, top: position.y }}
             aria-label={description}
             aria-pressed={selection === key}

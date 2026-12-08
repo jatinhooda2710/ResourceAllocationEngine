@@ -67,14 +67,14 @@ function resultSummary([greedy, batch]) {
   return 'The strategies tie on coverage and travel';
 }
 
-function MapLegend() {
+export function MapLegend({ linkLabel = 'Assignment link' }) {
   return (
     <div className="map-legend" aria-label="Map legend">
       <span><i className="legend-clinician">+</i> Clinician</span>
       <span><i className="legend-assigned" /> Assigned visit</span>
       <span><i className="legend-unassigned" /> Unassigned visit</span>
       <span><i className="legend-priority" /> High priority</span>
-      <span><i className="legend-link" /> Assignment link</span>
+      <span><i className="legend-link" /> {linkLabel}</span>
     </div>
   );
 }
