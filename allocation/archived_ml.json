@@ -1,0 +1,19 @@
+{
+  "trainingScenarios": 320,
+  "testScenarios": 120,
+  "totalVisits": 1489,
+  "highPriorityVisits": 455,
+  "results": [
+    {"strategy": "Greedy", "covered": 1018, "highPriorityCovered": 416, "travelMinutes": 7836, "medianMs": 0.061},
+    {"strategy": "Batch", "covered": 1035, "highPriorityCovered": 425, "travelMinutes": 6680, "medianMs": 0.070},
+    {"strategy": "ML-guided", "covered": 1025, "highPriorityCovered": 420, "travelMinutes": 8733, "medianMs": 0.348}
+  ],
+  "winsAgainstGreedy": 21,
+  "tiesAgainstGreedy": 38,
+  "lossesAgainstGreedy": 61,
+  "audit": [
+    {"workload": "Original profiles, fresh seeds", "cases": 400, "totalVisits": 5032, "greedy": 3405, "batch": 3479, "ml": 3438},
+    {"workload": "Surplus interchangeable clinicians", "cases": 100, "totalVisits": 599, "greedy": 599, "batch": 599, "ml": 599},
+    {"workload": "Clustered neighborhoods", "cases": 100, "totalVisits": 1259, "greedy": 1047, "batch": 1092, "ml": 1043}
+  ]
+}

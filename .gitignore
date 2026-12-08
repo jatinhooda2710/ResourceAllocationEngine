@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+node_modules/
+frontend/dist/
+submission/
+Assignment_DS_Avathon.pdf
